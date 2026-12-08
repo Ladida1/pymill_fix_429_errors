@@ -507,7 +507,17 @@ class Mill:
         for day in range(n_days + 1):
             date = now - dt.timedelta(days=n_days - day)
             try:
-                hourly_stats = await self.fetch_stats(device_id, date.year, date.month, date.day, "hourly")
+                hourly_stats = await self.fetch_stats(
+                    device_id,
+                    date.year,
+                    date.month,
+                    date.day,
+                    "hourly",
+                    raise_on_rate_limit=True,
+                )
+            except TooManyRequestsError:
+                # Stop the batch instead of continuing to send requests while rate-limited.
+                break
             except aiohttp.ClientResponseError:
                 _LOGGER.warning(
                     "Error when fetching stats for device_id=%s, year=%s, month=%s, day=%s, period=%s",
@@ -537,6 +547,7 @@ class Mill:
         day: int,
         period: str,
         ttl: int = 60 * 60,
+        raise_on_rate_limit: bool = False,
     ) -> dict[str, Any]:
         """Fetch stats."""
         try:
@@ -559,6 +570,8 @@ class Mill:
                 day,
                 period,
             )
+            if raise_on_rate_limit:
+                raise
             return {}
         if device_stats is None:
             return {}
